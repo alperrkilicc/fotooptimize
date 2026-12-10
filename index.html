@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="FotoOptimize - Fotoğraf kalitesini koruyarak hedef KB sınırına indiren profesyonel, çevrimdışı çalışan fotoğraf sıkıştırma aracı.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FotoOptimize">
+    
+    <title>FotoOptimize — Profesyonel Fotoğraf Sıkıştırma</title>
+    
+    <!-- Fiziksel PWA Manifest ve Apple Touch İkon Bağlantıları -->
+    <link rel="manifest" href="./manifest.json">
+    <link id="apple-touch-icon" rel="apple-touch-icon">
+    
+    <!-- Tailwind CSS & Google Fonts (Inter) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- İstemci Tarafı ZIP Oluşturma Kütüphanesi (JSZip) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .checkerboard {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%), 
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%), 
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+        }
+
+        .compare-container {
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+            touch-action: pan-y;
+        }
+
+        .compare-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        .compare-handle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background-color: #2563eb;
+            z-index: 20;
+            cursor: ew-resize;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .compare-handle-button {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background-color: #2563eb;
+            color: white;
+            border: 3px solid white;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+
+        input[type="range"] {
+            accent-color: #2563eb;
+        }
+
+        .drop-zone-active {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-900">
+
+    <!-- Üst Bilgi ve Durum Çubuğu (Header) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-900 flex items-center justify-center text-white shadow-sm">
+                    <svg class="w-6 h-6 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">FotoOptimize</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">
+                            PRO MOTOR v2.4
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 hidden sm:block">İstemci Tabanlı Akıllı Görüntü Optimizasyonu</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="network-status" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title="Tüm işlemler cihazınızda gerçekleşir">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span id="network-text">Çevrimiçi (Yerel İşlem)</span>
+                </div>
+
+                <button id="btn-privacy-info" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    </svg>
+                    <span>%100 Gizli</span>
+                </button>
+
+                <button id="btn-install-pwa" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    <span>Uygulamayı Yükle</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Bildirim / Uyarı Alanı -->
+    <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Üst Kontrol Paneli -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 mb-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                
+                <!-- Hedef Boyut Seçici -->
+                <div class="flex-1">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <label class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            Hedef Maksimum Dosya Boyutu
+                        </label>
+                        <span id="active-target-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-brand-900 text-white">
+                            Hedef: 30 KB
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                        <button type="button" data-target="30" class="target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border-2 border-brand-600 bg-brand-50 text-brand-700 transition">
+                            30 KB
+                        </button>
+                        <button type="button" data-target="50" class="target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+                            50 KB
+                        </button>
+                        <button type="button" data-target="100" class="target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+                            100 KB
+                        </button>
+                        <button type="button" data-target="200" class="target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+                            200 KB
+                        </button>
+                        <div class="col-span-2 sm:col-span-1 relative flex items-center">
+                            <input type="number" id="custom-target-input" min="5" max="10240" placeholder="Özel KB" 
+                                class="w-full py-2.5 pl-3 pr-8 rounded-xl text-sm font-semibold border border-slate-200 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none transition"
+                                aria-label="Özel hedef boyut (KB)">
+                            <span class="absolute right-2.5 text-xs font-bold text-slate-400 pointer-events-none">KB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Çıktı Formatı ve Optimizasyon Modu -->
+                <div class="flex flex-col sm:flex-row gap-4 lg:w-auto">
+                    <div class="sm:w-52">
+                        <label for="format-select" class="block text-sm font-bold text-slate-800 mb-2.5">
+                            Çıktı Formatı
+                        </label>
+                        <select id="format-select" class="w-full py-2.5 px-3.5 rounded-xl text-sm font-semibold bg-slate-50 border border-slate-200 text-slate-800 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none transition cursor-pointer">
+                            <option value="auto" selected>Otomatik (En İyi Kalite)</option>
+                            <option value="image/webp">WebP (Yüksek Verimlilik)</option>
+                            <option value="image/jpeg">JPG / JPEG (Evrensel)</option>
+                            <option value="image/png">PNG (Saydamlık Korumalı)</option>
+                        </select>
+                    </div>
+
+                    <div class="sm:w-52">
+                        <label for="quality-priority" class="block text-sm font-bold text-slate-800 mb-2.5">
+                            Çözünürlük Stratejisi
+                        </label>
+                        <select id="quality-priority" class="w-full py-2.5 px-3.5 rounded-xl text-sm font-semibold bg-slate-50 border border-slate-200 text-slate-800 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none transition cursor-pointer">
+                            <option value="balanced" selected>Dengeli (Önerilen)</option>
+                            <option value="preserve-res">Çözünürlüğü Koru</option>
+                            <option value="strict-size">Boyutu Zorla (Kademeli Ölçek)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Saydamlık Uyarısı -->
+            <div id="transparency-warning" class="hidden mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-start gap-2.5">
+                <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+                <div>
+                    <span class="font-bold">Saydamlık (Alfa Kanalı) Uyarısı:</span> JPEG formatı saydamlığı desteklemez. Saydam bölgeler beyaz arka plan ile doldurulacaktır. Saydamlığı korumak için <strong>Otomatik</strong> veya <strong>WebP</strong> formatını seçmeniz önerilir.
+                </div>
+            </div>
+        </section>
+
+        <!-- Fotoğraf Yükleme Alanı (Dropzone) -->
+        <section id="drop-zone" class="bg-white rounded-2xl border-2 border-dashed border-slate-300 hover:border-brand-500 transition-colors p-6 sm:p-10 text-center cursor-pointer mb-6 shadow-sm group">
+            <input type="file" id="file-input" class="hidden" accept="image/jpeg,image/jpg,image/png,image/webp" multiple>
+            
+            <div class="max-w-md mx-auto flex flex-col items-center">
+                <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 group-hover:scale-105 transition-transform flex items-center justify-center mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                    </svg>
+                </div>
+                
+                <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-1.5">
+                    Fotoğrafları Buraya Sürükleyin veya Seçin
+                </h2>
+                <p class="text-sm text-slate-500 mb-5">
+                    JPG, JPEG, PNG ve WebP formatları desteklenir. Tekli veya toplu seçim yapabilirsiniz.
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 w-full">
+                    <button type="button" id="btn-select-files" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-brand-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <span>Galeriden / Bilgisayardan Seç</span>
+                    </button>
+                </div>
+
+                <div class="mt-4 flex items-center gap-4 text-xs text-slate-400">
+                    <span class="flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
+                        Sunucuya Yüklenmez
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
+                        EXIF Yön Korumalı
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
+                        PSNR Kalite Analizi
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toplu İşlem & Genel İlerleme Paneli -->
+        <section id="batch-controls" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                
+                <div class="flex flex-wrap items-center gap-4">
+                    <div>
+                        <span class="text-xs font-medium text-slate-500 block">Toplam Dosya</span>
+                        <span id="stat-total-files" class="text-lg font-bold text-slate-900">0</span>
+                    </div>
+                    <div class="h-8 w-px bg-slate-200"></div>
+                    <div>
+                        <span class="text-xs font-medium text-slate-500 block">Orijinal Toplam</span>
+                        <span id="stat-original-size" class="text-lg font-bold text-slate-700">0 KB</span>
+                    </div>
+                    <div class="h-8 w-px bg-slate-200"></div>
+                    <div>
+                        <span class="text-xs font-medium text-slate-500 block">Sıkıştırılmış Toplam</span>
+                        <span id="stat-compressed-size" class="text-lg font-bold text-emerald-600">0 KB</span>
+                    </div>
+                    <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+                    <div class="hidden sm:block">
+                        <span class="text-xs font-medium text-slate-500 block">Ortalama Kazanç</span>
+                        <span id="stat-savings" class="text-lg font-bold text-brand-600">%0</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" id="btn-recompress-all" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        <span>Ayarlarla Yeniden Sıkıştır</span>
+                    </button>
+
+                    <button type="button" id="btn-cancel-all" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                        <span>İşlemi İptal Et</span>
+                    </button>
+
+                    <button type="button" id="btn-download-zip" disabled class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 text-white shadow-sm transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>Tümünü ZIP İndir</span>
+                    </button>
+
+                    <button type="button" id="btn-clear-all" class="p-2.5 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition" title="Tüm Listeyi Temizle">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="global-progress-wrapper" class="hidden mt-4 pt-4 border-t border-slate-100">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
+                    <span id="global-progress-label">Fotoğraflar optimize ediliyor...</span>
+                    <span id="global-progress-percent">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="global-progress-bar" class="h-full bg-brand-600 transition-all duration-300 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Fotoğraf Sonuç Listesi -->
+        <section id="image-list" class="grid grid-cols-1 gap-4"></section>
+
+    </main>
+
+    <!-- Alt Bilgi (Footer) -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-slate-700">FotoOptimize</span>
+                <span>•</span>
+                <span>İstemci Tabanlı Akıllı Görüntü Sıkıştırma Motoru</span>
+            </div>
+            <div class="text-center sm:text-right">
+                Fotoğraflarınız hiçbir sunucuya gönderilmez. Tüm analiz ve sıkıştırma cihazınızda gerçekleşir.
+            </div>
+        </div>
+    </footer>
+
+    <!-- KALİTE KARŞILAŞTIRMA MODALI -->
+    <div id="compare-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+        <div class="bg-white rounded-2xl w-full max-w-6xl max-h-[95vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="min-w-0 pr-4">
+                    <h3 id="modal-filename" class="text-base sm:text-lg font-bold text-slate-900 truncate">dosya_adi.jpg</h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-500 mt-0.5">Kalite ve Detay Karşılaştırma Ekranı</p>
+                </div>
+                
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="hidden sm:flex bg-slate-200/70 p-1 rounded-xl">
+                        <button type="button" id="btn-mode-slider" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+                            Kaydırmalı
+                        </button>
+                        <button type="button" id="btn-mode-toggle" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                            Basılı Tut (Orijinal)
+                        </button>
+                    </div>
+
+                    <div class="flex items-center bg-slate-100 rounded-xl border border-slate-200 px-2 py-1">
+                        <button type="button" id="btn-zoom-out" class="p-1 text-slate-600 hover:text-slate-900 font-bold" title="Uzaklaştır">−</button>
+                        <span id="zoom-level-text" class="text-xs font-bold text-slate-700 px-2 min-w-[3.2rem] text-center">100%</span>
+                        <button type="button" id="btn-zoom-in" class="p-1 text-slate-600 hover:text-slate-900 font-bold" title="Yakınlaştır">+</button>
+                    </div>
+
+                    <button type="button" id="btn-close-modal" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition" aria-label="Kapat">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-auto checkerboard relative flex items-center justify-center min-h-[300px] sm:min-h-[450px] p-4" id="modal-viewport">
+                <div id="compare-stage" class="compare-container shadow-lg rounded-lg overflow-hidden transition-transform duration-150" style="transform-origin: center center;">
+                    <img id="compare-img-compressed" src="" alt="Sıkıştırılmış" class="block max-w-full max-h-[60vh] object-contain pointer-events-none">
+                    <div id="compare-overlay" class="compare-overlay" style="width: 50%;">
+                        <img id="compare-img-original" src="" alt="Orijinal" class="block max-w-none h-full object-contain pointer-events-none">
+                    </div>
+                    <div id="compare-handle" class="compare-handle" style="left: 50%;">
+                        <div class="compare-handle-button">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 9l4-4 4 4m0 6l-4 4-4-4" transform="rotate(90 12 12)"></path>
+                            </svg>
+                        </div>
+                    </div>
+                    <span id="badge-original" class="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-900/80 text-white backdrop-blur-sm pointer-events-none">
+                        ORİJİNAL
+                    </span>
+                    <span id="badge-compressed" class="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-md text-xs font-bold bg-brand-600/90 text-white backdrop-blur-sm pointer-events-none">
+                        SIKIŞTIRILMIŞ
+                    </span>
+                </div>
+            </div>
+
+            <div class="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Orijinal Boyut</span>
+                        <span id="m-orig-size" class="font-bold text-slate-800 text-sm">-</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Yeni Boyut</span>
+                        <span id="m-new-size" class="font-bold text-emerald-600 text-sm">-</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Kazanç / Oran</span>
+                        <span id="m-ratio" class="font-bold text-brand-600 text-sm">-</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Çözünürlük</span>
+                        <span id="m-res" class="font-bold text-slate-800 text-sm">-</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Format & Kalite</span>
+                        <span id="m-format-q" class="font-bold text-slate-800 text-sm">-</span>
+                    </div>
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                        <span class="text-slate-400 block mb-0.5">Kalite Skoru (PSNR)</span>
+                        <span id="m-psnr" class="font-bold text-slate-800 text-sm">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GİZLİLİK VE TEKNİK BİLGİ MODALI -->
+    <div id="privacy-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                    </svg>
+                    Gizlilik ve Akıllı Motor Mimarisi
+                </h3>
+                <button type="button" id="btn-close-privacy" class="text-slate-400 hover:text-slate-700 p-1">✕</button>
+            </div>
+            <div class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                <p><strong>%100 Cihaz İçi İşlem:</strong> FotoOptimize hiçbir harici sunucuya veya bulut API'sine veri göndermez. Tüm sıkıştırma işlemleri tarayıcınızın Web Worker ve OffscreenCanvas motorları kullanılarak doğrudan cihazınızda gerçekleştirilir.</p>
+                <p><strong>İteratif İkili Arama (Binary Search) Optimizasyonu:</strong> Motor, hedef dosya boyutuna (örneğin 30 KB) ulaşırken görsel kaliteyi en üst düzeyde tutmak için önce orijinal çözünürlükte en uygun kalite katsayısını ikili arama ile bulur. Gerekirse en-boy oranını koruyarak kademeli çözünürlük optimizasyonu uygular.</p>
+                <p><strong>PSNR Kalite Doğrulaması:</strong> Her aday çıktı, orijinal piksellerle karşılaştırılarak Peak Signal-to-Noise Ratio (PSNR) skoru hesaplanır ve gereksiz kalite kaybı önlenir.</p>
+            </div>
+            <div class="mt-6 flex justify-end">
+                <button type="button" id="btn-ok-privacy" class="px-5 py-2.5 rounded-xl bg-brand-900 text-white text-sm font-semibold hover:bg-slate-800 transition">
+                    Anlaşıldı
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        /* =====================================================================
+           MODÜL 1: PWA & FİZİKSEL SERVICE WORKER (sw.js) BAĞLANTISI
+        ===================================================================== */
+        const PWAManager = {
+            deferredPrompt: null,
+
+            init() {
+                this.generateAppleTouchIcon();
+                this.registerServiceWorker();
+                this.setupNetworkListeners();
+                this.setupInstallPrompt();
+            },
+
+            // iOS Safari ana ekrana ekleme için PNG apple-touch-icon üretir
+            generateAppleTouchIcon() {
+                try {
+                    const size = 180;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+
+                    const grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#0f172a');
+                    grad.addColorStop(1, '#1e3a8a');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, size, size);
+
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.lineWidth = size * 0.06;
+                    ctx.strokeRect(size * 0.24, size * 0.24, size * 0.52, size * 0.52);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(size * 0.5, size * 0.5, size * 0.12, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const appleIcon = document.getElementById('apple-touch-icon');
+                    if (appleIcon) appleIcon.href = canvas.toDataURL('image/png');
+                } catch (e) {}
+            },
+
+            // Fiziksel ./sw.js dosyasını kaydeder
+            registerServiceWorker() {
+                if ('serviceWorker' in navigator) {
+                    window.addEventListener('load', () => {
+                        navigator.serviceWorker.register('./sw.js')
+                            .then((reg) => console.log('Service Worker kaydedildi:', reg.scope))
+                            .catch((err) => console.warn('Service Worker kaydı:', err));
+                    });
+                }
+            },
+
+            setupNetworkListeners() {
+                const badge = document.getElementById('network-status');
+                const text = document.getElementById('network-text');
+                const dot = badge.querySelector('span');
+
+                const updateStatus = () => {
+                    if (navigator.onLine) {
+                        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                        text.textContent = 'Çevrimiçi (Yerel İşlem)';
+                    } else {
+                        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200';
+                        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                        text.textContent = 'Çevrimdışı Mod (Hazır)';
+                    }
+                };
+
+                window.addEventListener('online', updateStatus);
+                window.addEventListener('offline', updateStatus);
+                updateStatus();
+            },
+
+            setupInstallPrompt() {
+                const installBtn = document.getElementById('btn-install-pwa');
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    this.deferredPrompt = e;
+                    installBtn.classList.remove('hidden');
+                    installBtn.classList.add('flex');
+                });
+
+                installBtn.addEventListener('click', async () => {
+                    if (!this.deferredPrompt) return;
+                    this.deferredPrompt.prompt();
+                    const { outcome } = await this.deferredPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        installBtn.classList.add('hidden');
+                    }
+                    this.deferredPrompt = null;
+                });
+            }
+        };
+
+        /* =====================================================================
+           MODÜL 2: GELİŞMİŞ WEB WORKER SIKIŞTIRMA MOTORU
+        ===================================================================== */
+        const WorkerEngine = {
+            createWorkerBlobURL() {
+                const workerScript = `
+                    async function isFormatSupported(mimeType) {
+                        if (typeof OffscreenCanvas === 'undefined') return false;
+                        try {
+                            const c = new OffscreenCanvas(2, 2);
+                            const ctx = c.getContext('2d');
+                            ctx.fillStyle = '#000';
+                            ctx.fillRect(0, 0, 2, 2);
+                            const blob = await c.convertToBlob({ type: mimeType, quality: 0.8 });
+                            return blob && blob.type === mimeType;
+                        } catch (e) {
+                            return false;
+                        }
+                    }
+
+                    async function calculatePSNR(origBitmap, compressedBlob) {
+                        try {
+                            const compBitmap = await createImageBitmap(compressedBlob);
+                            const sampleW = Math.min(256, origBitmap.width);
+                            const sampleH = Math.min(256, origBitmap.height);
+
+                            const c1 = new OffscreenCanvas(sampleW, sampleH);
+                            const ctx1 = c1.getContext('2d');
+                            ctx1.drawImage(origBitmap, 0, 0, sampleW, sampleH);
+                            const d1 = ctx1.getImageData(0, 0, sampleW, sampleH).data;
+
+                            const c2 = new OffscreenCanvas(sampleW, sampleH);
+                            const ctx2 = c2.getContext('2d');
+                            ctx2.drawImage(compBitmap, 0, 0, sampleW, sampleH);
+                            const d2 = ctx2.getImageData(0, 0, sampleW, sampleH).data;
+
+                            compBitmap.close();
+
+                            let mse = 0;
+                            const pixelCount = sampleW * sampleH;
+                            for (let i = 0; i < d1.length; i += 4) {
+                                const dr = d1[i] - d2[i];
+                                const dg = d1[i + 1] - d2[i + 1];
+                                const db = d1[i + 2] - d2[i + 2];
+                                mse += (dr * dr + dg * dg + db * db) / 3;
+                            }
+                            mse /= pixelCount;
+
+                            if (mse === 0) return 99.9;
+                            const psnr = 10 * Math.log10((255 * 255) / mse);
+                            return Math.round(psnr * 10) / 10;
+                        } catch (e) {
+                            return null;
+                        }
+                    }
+
+                    async function binarySearchQuality(bitmap, width, height, mimeType, targetBytes, hasAlpha) {
+                        const canvas = new OffscreenCanvas(width, height);
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+
+                        if (mimeType === 'image/jpeg' && hasAlpha) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, width, height);
+                        }
+                        ctx.drawImage(bitmap, 0, 0, width, height);
+
+                        if (mimeType === 'image/png') {
+                            const blob = await canvas.convertToBlob({ type: 'image/png' });
+                            return {
+                                blob,
+                                quality: 1.0,
+                                width,
+                                height,
+                                mimeType,
+                                metTarget: blob.size <= targetBytes
+                            };
+                        }
+
+                        let highBlob = await canvas.convertToBlob({ type: mimeType, quality: 0.95 });
+                        if (highBlob.size <= targetBytes) {
+                            return {
+                                blob: highBlob,
+                                quality: 0.95,
+                                width,
+                                height,
+                                mimeType,
+                                metTarget: true
+                            };
+                        }
+
+                        const minQ = 0.22;
+                        let lowBlob = await canvas.convertToBlob({ type: mimeType, quality: minQ });
+                        if (lowBlob.size > targetBytes) {
+                            return {
+                                blob: lowBlob,
+                                quality: minQ,
+                                width,
+                                height,
+                                mimeType,
+                                metTarget: false
+                            };
+                        }
+
+                        let low = minQ;
+                        let high = 0.95;
+                        let bestBlob = lowBlob;
+                        let bestQ = minQ;
+
+                        for (let iter = 0; iter < 7; iter++) {
+                            const mid = Math.round(((low + high) / 2) * 100) / 100;
+                            if (mid === low || mid === high) break;
+
+                            const testBlob = await canvas.convertToBlob({ type: mimeType, quality: mid });
+                            if (testBlob.size <= targetBytes) {
+                                bestBlob = testBlob;
+                                bestQ = mid;
+                                low = mid;
+                            } else {
+                                high = mid;
+                            }
+                        }
+
+                        return {
+                            blob: bestBlob,
+                            quality: bestQ,
+                            width,
+                            height,
+                            mimeType,
+                            metTarget: bestBlob.size <= targetBytes
+                        };
+                    }
+
+                    self.onmessage = async function(e) {
+                        const { id, fileBuffer, fileType, targetKB, requestedFormat, strategy, hasAlpha } = e.data;
+                        const targetBytes = targetKB * 1024;
+
+                        try {
+                            self.postMessage({ type: 'progress', id, percent: 15, stage: 'Görsel çözümleniyor...' });
+
+                            const origBlob = new Blob([fileBuffer], { type: fileType });
+                            const bitmap = await createImageBitmap(origBlob, { imageOrientation: 'from-image' });
+                            const origW = bitmap.width;
+                            const origH = bitmap.height;
+
+                            if (origBlob.size <= targetBytes && (requestedFormat === 'auto' || requestedFormat === fileType)) {
+                                bitmap.close();
+                                self.postMessage({
+                                    type: 'done',
+                                    id,
+                                    result: {
+                                        blob: origBlob,
+                                        width: origW,
+                                        height: origH,
+                                        mimeType: fileType,
+                                        quality: 1.0,
+                                        metTarget: true,
+                                        psnr: 99.9,
+                                        untouched: true
+                                    }
+                                });
+                                return;
+                            }
+
+                            const webpSupported = await isFormatSupported('image/webp');
+                            let candidateFormats = [];
+
+                            if (requestedFormat === 'auto') {
+                                if (hasAlpha) {
+                                    if (webpSupported) candidateFormats.push('image/webp');
+                                    candidateFormats.push('image/png');
+                                } else {
+                                    if (webpSupported) candidateFormats.push('image/webp');
+                                    candidateFormats.push('image/jpeg');
+                                }
+                            } else {
+                                if (requestedFormat === 'image/webp' && !webpSupported) {
+                                    candidateFormats.push('image/jpeg');
+                                } else {
+                                    candidateFormats.push(requestedFormat);
+                                }
+                            }
+
+                            let scaleSteps = [1.0];
+                            if (strategy === 'preserve-res') {
+                                scaleSteps = [1.0];
+                            } else if (strategy === 'balanced') {
+                                scaleSteps = [1.0, 0.85, 0.72, 0.60, 0.48, 0.38];
+                            } else {
+                                scaleSteps = [1.0, 0.85, 0.70, 0.55, 0.42, 0.32, 0.24, 0.18];
+                            }
+
+                            let bestOverall = null;
+
+                            for (let sIdx = 0; sIdx < scaleSteps.length; sIdx++) {
+                                const scale = scaleSteps[sIdx];
+                                const w = Math.max(64, Math.round(origW * scale));
+                                const h = Math.max(64, Math.round(origH * scale));
+
+                                const progressPct = 25 + Math.round((sIdx / scaleSteps.length) * 60);
+                                self.postMessage({
+                                    type: 'progress',
+                                    id,
+                                    percent: progressPct,
+                                    stage: scale === 1.0 ? 'Orijinal çözünürlükte kalite aranıyor...' : \`Çözünürlük optimize ediliyor (\${w}×\${h})...\`
+                                });
+
+                                let stepCandidates = [];
+                                for (const fmt of candidateFormats) {
+                                    const res = await binarySearchQuality(bitmap, w, h, fmt, targetBytes, hasAlpha);
+                                    stepCandidates.push(res);
+                                }
+
+                                const validCandidates = stepCandidates.filter(c => c.metTarget);
+                                if (validCandidates.length > 0) {
+                                    for (const cand of validCandidates) {
+                                        cand.psnr = await calculatePSNR(bitmap, cand.blob);
+                                    }
+                                    validCandidates.sort((a, b) => (b.psnr || 0) - (a.psnr || 0));
+                                    bestOverall = validCandidates[0];
+                                    break;
+                                }
+
+                                stepCandidates.sort((a, b) => a.blob.size - b.blob.size);
+                                if (!bestOverall || stepCandidates[0].blob.size < bestOverall.blob.size) {
+                                    bestOverall = stepCandidates[0];
+                                }
+                            }
+
+                            if (bestOverall && bestOverall.psnr === undefined) {
+                                self.postMessage({ type: 'progress', id, percent: 92, stage: 'Görsel kalite (PSNR) ölçülüyor...' });
+                                bestOverall.psnr = await calculatePSNR(bitmap, bestOverall.blob);
+                            }
+
+                            bitmap.close();
+
+                            if (bestOverall.blob.size >= origBlob.size && bestOverall.mimeType === fileType) {
+                                bestOverall = {
+                                    blob: origBlob,
+                                    width: origW,
+                                    height: origH,
+                                    mimeType: fileType,
+                                    quality: 1.0,
+                                    metTarget: origBlob.size <= targetBytes,
+                                    psnr: 99.9,
+                                    untouched: true
+                                };
+                            }
+
+                            self.postMessage({
+                                type: 'done',
+                                id,
+                                result: bestOverall
+                            });
+
+                        } catch (err) {
+                            self.postMessage({
+                                type: 'error',
+                                id,
+                                error: err.message || 'Görüntü işlenirken beklenmeyen bir hata oluştu.'
+                            });
+                        }
+                    };
+                `;
+                const blob = new Blob([workerScript], { type: 'application/javascript' });
+                return URL.createObjectURL(blob);
+            }
+        };
+
+        /* =====================================================================
+           MODÜL 3: GÖRSEL ANALİZ
+        ===================================================================== */
+        const ImageAnalyzer = {
+            ALLOWED_TYPES: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
+            MAX_FILE_SIZE: 50 * 1024 * 1024,
+
+            validateFile(file) {
+                if (!file || !file.type) {
+                    return { valid: false, reason: 'Geçersiz dosya formatı.' };
+                }
+                if (!this.ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+                    return { valid: false, reason: `"${file.name}" desteklenmeyen bir formatta (${file.type}). Yalnızca JPG, PNG ve WebP desteklenir.` };
+                }
+                if (file.size > this.MAX_FILE_SIZE) {
+                    return { valid: false, reason: `"${file.name}" 50 MB sınırını aşıyor.` };
+                }
+                if (file.size === 0) {
+                    return { valid: false, reason: `"${file.name}" boş veya bozuk bir dosya.` };
+                }
+                return { valid: true };
+            },
+
+            async analyzeImage(file) {
+                const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                const width = bitmap.width;
+                const height = bitmap.height;
+
+                let hasAlpha = false;
+                if (file.type === 'image/png' || file.type === 'image/webp') {
+                    const sampleW = Math.min(128, width);
+                    const sampleH = Math.min(128, height);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = sampleW;
+                    canvas.height = sampleH;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(bitmap, 0, 0, sampleW, sampleH);
+                    const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+                    for (let i = 3; i < data.length; i += 4) {
+                        if (data[i] < 255) {
+                            hasAlpha = true;
+                            break;
+                        }
+                    }
+                }
+
+                bitmap.close();
+                return { width, height, hasAlpha };
+            }
+        };
+
+        /* =====================================================================
+           MODÜL 4: UYGULAMA DURUMU, KUYRUK YÖNETİMİ VE ARAYÜZ KONTROLCÜSÜ
+        ===================================================================== */
+        const App = {
+            items: new Map(),
+            worker: null,
+            workerURL: null,
+            isProcessing: false,
+            cancelRequested: false,
+            activeCompareId: null,
+            compareZoom: 1,
+            compareMode: 'slider',
+
+            settings: {
+                targetKB: 30,
+                format: 'auto',
+                strategy: 'balanced'
+            },
+
+            init() {
+                PWAManager.init();
+                this.initWorker();
+                this.bindEvents();
+            },
+
+            initWorker() {
+                if (this.worker) {
+                    this.worker.terminate();
+                }
+                if (!this.workerURL) {
+                    this.workerURL = WorkerEngine.createWorkerBlobURL();
+                }
+                this.worker = new Worker(this.workerURL);
+                this.worker.onmessage = (e) => this.handleWorkerMessage(e.data);
+                this.worker.onerror = (err) => {
+                    console.error('Worker hatası:', err);
+                    this.showToast('Sıkıştırma motoru yeniden başlatılıyor...', 'error');
+                    this.initWorker();
+                };
+            },
+
+            bindEvents() {
+                document.querySelectorAll('.target-preset-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const val = parseInt(btn.dataset.target, 10);
+                        this.setTargetKB(val, btn);
+                    });
+                });
+
+                const customInput = document.getElementById('custom-target-input');
+                customInput.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!isNaN(val) && val >= 5 && val <= 10240) {
+                        this.setTargetKB(val, null);
+                    }
+                });
+
+                document.getElementById('format-select').addEventListener('change', (e) => {
+                    this.settings.format = e.target.value;
+                    this.updateTransparencyWarning();
+                });
+
+                document.getElementById('quality-priority').addEventListener('change', (e) => {
+                    this.settings.strategy = e.target.value;
+                });
+
+                const dropZone = document.getElementById('drop-zone');
+                const fileInput = document.getElementById('file-input');
+                const selectBtn = document.getElementById('btn-select-files');
+
+                selectBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    fileInput.click();
+                });
+
+                dropZone.addEventListener('click', () => fileInput.click());
+
+                fileInput.addEventListener('change', (e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                        this.handleFiles(Array.from(e.target.files));
+                        fileInput.value = '';
+                    }
+                });
+
+                ['dragenter', 'dragover'].forEach(evtName => {
+                    dropZone.addEventListener(evtName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropZone.classList.add('drop-zone-active');
+                    });
+                });
+
+                ['dragleave', 'drop'].forEach(evtName => {
+                    dropZone.addEventListener(evtName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropZone.classList.remove('drop-zone-active');
+                    });
+                });
+
+                dropZone.addEventListener('drop', (e) => {
+                    const dt = e.dataTransfer;
+                    if (dt && dt.files && dt.files.length > 0) {
+                        this.handleFiles(Array.from(dt.files));
+                    }
+                });
+
+                document.getElementById('btn-recompress-all').addEventListener('click', () => {
+                    if (this.items.size === 0) return;
+                    this.items.forEach(item => {
+                        item.status = 'queued';
+                        item.progress = 0;
+                        item.stage = 'Sırada bekliyor...';
+                        this.renderItemCard(item);
+                    });
+                    this.processQueue();
+                });
+
+                document.getElementById('btn-cancel-all').addEventListener('click', () => {
+                    this.cancelProcessing();
+                });
+
+                document.getElementById('btn-download-zip').addEventListener('click', () => {
+                    this.downloadAllAsZip();
+                });
+
+                document.getElementById('btn-clear-all').addEventListener('click', () => {
+                    this.clearAllItems();
+                });
+
+                const privacyModal = document.getElementById('privacy-modal');
+                document.getElementById('btn-privacy-info').addEventListener('click', () => privacyModal.classList.remove('hidden'));
+                document.getElementById('btn-close-privacy').addEventListener('click', () => privacyModal.classList.add('hidden'));
+                document.getElementById('btn-ok-privacy').addEventListener('click', () => privacyModal.classList.add('hidden'));
+
+                this.bindCompareModalEvents();
+            },
+
+            setTargetKB(val, activeBtn) {
+                this.settings.targetKB = val;
+                document.getElementById('active-target-badge').textContent = `Hedef: ${val} KB`;
+
+                document.querySelectorAll('.target-preset-btn').forEach(btn => {
+                    btn.className = 'target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+                });
+
+                if (activeBtn) {
+                    activeBtn.className = 'target-preset-btn py-2.5 px-3 rounded-xl text-sm font-semibold border-2 border-brand-600 bg-brand-50 text-brand-700 transition';
+                    document.getElementById('custom-target-input').value = '';
+                }
+            },
+
+            updateTransparencyWarning() {
+                const warningEl = document.getElementById('transparency-warning');
+                const hasAnyAlpha = Array.from(this.items.values()).some(i => i.hasAlpha);
+                if (this.settings.format === 'image/jpeg' && hasAnyAlpha) {
+                    warningEl.classList.remove('hidden');
+                } else {
+                    warningEl.classList.add('hidden');
+                }
+            },
+
+            async handleFiles(fileList) {
+                let addedCount = 0;
+
+                for (const file of fileList) {
+                    const validation = ImageAnalyzer.validateFile(file);
+                    if (!validation.valid) {
+                        this.showToast(validation.reason, 'error');
+                        continue;
+                    }
+
+                    const id = 'img_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+                    const origUrl = URL.createObjectURL(file);
+
+                    const item = {
+                        id,
+                        file,
+                        name: file.name,
+                        origSize: file.size,
+                        origType: file.type,
+                        origUrl,
+                        origWidth: 0,
+                        origHeight: 0,
+                        hasAlpha: false,
+                        status: 'analyzing',
+                        progress: 5,
+                        stage: 'Görsel analiz ediliyor...',
+                        result: null,
+                        compressedUrl: null,
+                        errorMsg: null
+                    };
+
+                    this.items.set(id, item);
+                    this.renderItemCard(item);
+                    addedCount++;
+
+                    try {
+                        const meta = await ImageAnalyzer.analyzeImage(file);
+                        item.origWidth = meta.width;
+                        item.origHeight = meta.height;
+                        item.hasAlpha = meta.hasAlpha;
+                        item.status = 'queued';
+                        item.stage = 'Sıkıştırma kuyruğunda...';
+                        this.renderItemCard(item);
+                    } catch (err) {
+                        item.status = 'error';
+                        item.errorMsg = 'Görsel dosyası bozuk veya tarayıcı tarafından okunamıyor.';
+                        this.renderItemCard(item);
+                    }
+                }
+
+                if (addedCount > 0) {
+                    document.getElementById('batch-controls').classList.remove('hidden');
+                    this.updateTransparencyWarning();
+                    this.updateGlobalStats();
+                    this.processQueue();
+                }
+            },
+
+            async processQueue() {
+                if (this.isProcessing) return;
+
+                const nextItem = Array.from(this.items.values()).find(i => i.status === 'queued');
+                if (!nextItem) {
+                    this.setProcessingUI(false);
+                    this.updateGlobalStats();
+                    return;
+                }
+
+                this.isProcessing = true;
+                this.cancelRequested = false;
+                this.setProcessingUI(true);
+
+                nextItem.status = 'processing';
+                nextItem.progress = 10;
+                nextItem.stage = 'Sıkıştırma motoruna aktarılıyor...';
+                this.renderItemCard(nextItem);
+                this.updateGlobalProgress();
+
+                try {
+                    const buffer = await nextItem.file.arrayBuffer();
+                    if (this.cancelRequested) return;
+
+                    this.worker.postMessage({
+                        id: nextItem.id,
+                        fileBuffer: buffer,
+                        fileType: nextItem.origType,
+                        targetKB: this.settings.targetKB,
+                        requestedFormat: this.settings.format,
+                        strategy: this.settings.strategy,
+                        hasAlpha: nextItem.hasAlpha
+                    }, [buffer]);
+                } catch (err) {
+                    nextItem.status = 'error';
+                    nextItem.errorMsg = 'Dosya belleğe okunurken hata oluştu.';
+                    this.renderItemCard(nextItem);
+                    this.isProcessing = false;
+                    this.processQueue();
+                }
+            },
+
+            handleWorkerMessage(data) {
+                const item = this.items.get(data.id);
+                if (!item) {
+                    this.isProcessing = false;
+                    this.processQueue();
+                    return;
+                }
+
+                if (data.type === 'progress') {
+                    item.progress = data.percent;
+                    item.stage = data.stage;
+                    this.renderItemCard(item);
+                    this.updateGlobalProgress();
+                } else if (data.type === 'done') {
+                    if (item.compressedUrl) {
+                        URL.revokeObjectURL(item.compressedUrl);
+                    }
+                    item.status = 'done';
+                    item.progress = 100;
+                    item.result = data.result;
+                    item.compressedUrl = URL.createObjectURL(data.result.blob);
+                    this.renderItemCard(item);
+
+                    this.isProcessing = false;
+                    this.updateGlobalStats();
+                    this.updateGlobalProgress();
+                    this.processQueue();
+                } else if (data.type === 'error') {
+                    item.status = 'error';
+                    item.errorMsg = data.error;
+                    this.renderItemCard(item);
+
+                    this.isProcessing = false;
+                    this.updateGlobalStats();
+                    this.updateGlobalProgress();
+                    this.processQueue();
+                }
+            },
+
+            cancelProcessing() {
+                this.cancelRequested = true;
+                this.initWorker();
+                this.items.forEach(item => {
+                    if (item.status === 'processing' || item.status === 'queued') {
+                        item.status = 'error';
+                        item.errorMsg = 'İşlem kullanıcı tarafından iptal edildi.';
+                        this.renderItemCard(item);
+                    }
+                });
+                this.isProcessing = false;
+                this.setProcessingUI(false);
+                this.updateGlobalStats();
+                this.showToast('Sıkıştırma işlemi iptal edildi.', 'info');
+            },
+
+            setProcessingUI(active) {
+                const cancelBtn = document.getElementById('btn-cancel-all');
+                const recompressBtn = document.getElementById('btn-recompress-all');
+                const progressWrapper = document.getElementById('global-progress-wrapper');
+
+                if (active) {
+                    cancelBtn.classList.remove('hidden');
+                    recompressBtn.disabled = true;
+                    recompressBtn.classList.add('opacity-50');
+                    progressWrapper.classList.remove('hidden');
+                } else {
+                    cancelBtn.classList.add('hidden');
+                    recompressBtn.disabled = false;
+                    recompressBtn.classList.remove('opacity-50');
+                    setTimeout(() => {
+                        if (!this.isProcessing) progressWrapper.classList.add('hidden');
+                    }, 800);
+                }
+            },
+
+            updateGlobalProgress() {
+                const all = Array.from(this.items.values());
+                if (all.length === 0) return;
+
+                const totalProgress = all.reduce((acc, item) => {
+                    if (item.status === 'done' || item.status === 'error') return acc + 100;
+                    return acc + (item.progress || 0);
+                }, 0);
+
+                const avg = Math.round(totalProgress / all.length);
+                const doneCount = all.filter(i => i.status === 'done' || i.status === 'error').length;
+
+                document.getElementById('global-progress-bar').style.width = `${avg}%`;
+                document.getElementById('global-progress-percent').textContent = `%${avg}`;
+                document.getElementById('global-progress-label').textContent = `İşleniyor: ${doneCount} / ${all.length} fotoğraf tamamlandı`;
+            },
+
+            updateGlobalStats() {
+                const all = Array.from(this.items.values());
+                const doneItems = all.filter(i => i.status === 'done' && i.result);
+
+                document.getElementById('stat-total-files').textContent = all.length;
+
+                const totalOrig = all.reduce((sum, i) => sum + i.origSize, 0);
+                const totalComp = doneItems.reduce((sum, i) => sum + i.result.blob.size, 0);
+
+                document.getElementById('stat-original-size').textContent = this.formatBytes(totalOrig);
+                document.getElementById('stat-compressed-size').textContent = doneItems.length > 0 ? this.formatBytes(totalComp) : '-';
+
+                if (doneItems.length > 0) {
+                    const doneOrig = doneItems.reduce((sum, i) => sum + i.origSize, 0);
+                    const savings = Math.max(0, Math.round(((doneOrig - totalComp) / doneOrig) * 100));
+                    document.getElementById('stat-savings').textContent = `%${savings}`;
+                } else {
+                    document.getElementById('stat-savings').textContent = '%0';
+                }
+
+                const zipBtn = document.getElementById('btn-download-zip');
+                zipBtn.disabled = doneItems.length === 0;
+            },
+
+            renderItemCard(item) {
+                const container = document.getElementById('image-list');
+                let card = document.getElementById(`card_${item.id}`);
+
+                if (!card) {
+                    card = document.createElement('div');
+                    card.id = `card_${item.id}`;
+                    card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-slate-300 transition';
+                    container.prepend(card);
+                }
+
+                const extLabel = this.getFormatLabel(item.result ? item.result.mimeType : item.origType);
+                const origDims = item.origWidth ? `${item.origWidth}×${item.origHeight}` : 'Analiz ediliyor...';
+
+                if (item.status === 'analyzing' || item.status === 'queued' || item.status === 'processing') {
+                    card.innerHTML = `
+                        <div class="flex items-center gap-4">
+                            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 checkerboard">
+                                <img src="${item.origUrl}" alt="" class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <h4 class="text-sm font-bold text-slate-900 truncate">${this.escapeHTML(item.name)}</h4>
+                                    <span class="text-xs font-semibold text-brand-600 shrink-0">%${item.progress}</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mb-2">${this.formatBytes(item.origSize)} • ${origDims}</p>
+                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-1.5">
+                                    <div class="h-full bg-brand-600 transition-all duration-200 rounded-full" style="width: ${item.progress}%"></div>
+                                </div>
+                                <span class="text-xs font-medium text-slate-600">${item.stage}</span>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                if (item.status === 'error') {
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-sm font-bold text-slate-900 truncate">${this.escapeHTML(item.name)}</h4>
+                                    <p class="text-xs text-rose-600 font-medium mt-0.5">${this.escapeHTML(item.errorMsg)}</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="window.FotoApp.removeItem('${item.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Kaldır">
+                                ✕
+                            </button>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const res = item.result;
+                const newSize = res.blob.size;
+                const ratio = Math.round(((item.origSize - newSize) / item.origSize) * 100);
+                const ratioText = ratio > 0 ? `-%${ratio}` : '%0';
+                const newDims = `${res.width}×${res.height}`;
+                const resChanged = (res.width !== item.origWidth || res.height !== item.origHeight);
+                const qualityPct = Math.round(res.quality * 100);
+
+                const targetBadge = res.metTarget
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Hedef Altında (${this.settings.targetKB} KB)</span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200" title="Kaliteyi korumak için ulaşılan en iyi boyut">! En İyi Kalite Sınırı</span>`;
+
+                card.innerHTML = `
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div onclick="window.FotoApp.openCompareModal('${item.id}')" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 checkerboard cursor-pointer group">
+                                <img src="${item.compressedUrl}" alt="${this.escapeHTML(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+                                <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                                </div>
+                            </div>
+
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                    <h4 class="text-sm font-bold text-slate-900 truncate max-w-[200px] sm:max-w-xs">${this.escapeHTML(item.name)}</h4>
+                                    ${targetBadge}
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                                    <span>Orijinal: <strong class="text-slate-700">${this.formatBytes(item.origSize)}</strong> (${origDims})</span>
+                                    <span>→</span>
+                                    <span>Yeni: <strong class="text-emerald-600">${this.formatBytes(newSize)}</strong> (${newDims}${resChanged ? ' Ölçekli' : ''})</span>
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-medium text-slate-500">
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${extLabel}</span>
+                                    <span class="px-2 py-0.5 rounded bg-brand-50 text-brand-700 font-bold">${ratioText} Tasarruf</span>
+                                    <span>Kalite: %${qualityPct}</span>
+                                    ${res.psnr ? `<span>• PSNR: ${res.psnr === 99.9 ? 'Kayıpsız' : res.psnr + ' dB'}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
+                            <button type="button" onclick="window.FotoApp.openCompareModal('${item.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path></svg>
+                                <span>Karşılaştır</span>
+                            </button>
+
+                            <button type="button" onclick="window.FotoApp.downloadSingle('${item.id}')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                <span>İndir</span>
+                            </button>
+
+                            <button type="button" onclick="window.FotoApp.removeItem('${item.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Listeden Kaldır">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            },
+
+            getOutputFileName(item) {
+                const baseName = item.name.replace(/\.[^/.]+$/, '');
+                const mime = item.result.mimeType;
+                let ext = 'jpg';
+                if (mime === 'image/webp') ext = 'webp';
+                else if (mime === 'image/png') ext = 'png';
+                else if (mime === 'image/jpeg') ext = 'jpg';
+                return `${baseName}_optimize.${ext}`;
+            },
+
+            downloadSingle(id) {
+                const item = this.items.get(id);
+                if (!item || !item.result) return;
+
+                const a = document.createElement('a');
+                a.href = item.compressedUrl;
+                a.download = this.getOutputFileName(item);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            },
+
+            async downloadAllAsZip() {
+                const doneItems = Array.from(this.items.values()).filter(i => i.status === 'done' && i.result);
+                if (doneItems.length === 0) return;
+
+                if (typeof JSZip === 'undefined') {
+                    this.showToast('ZIP kütüphanesi yüklenemedi (çevrimdışı ilk açılış). Dosyaları tek tek indirebilirsiniz.', 'error');
+                    return;
+                }
+
+                const zipBtn = document.getElementById('btn-download-zip');
+                const origHTML = zipBtn.innerHTML;
+                zipBtn.disabled = true;
+                zipBtn.innerHTML = '<span>ZIP Hazırlanıyor...</span>';
+
+                try {
+                    const zip = new JSZip();
+                    const usedNames = new Set();
+
+                    for (const item of doneItems) {
+                        let fileName = this.getOutputFileName(item);
+                        let counter = 1;
+                        while (usedNames.has(fileName)) {
+                            const parts = fileName.split('.');
+                            const ext = parts.pop();
+                            fileName = `${parts.join('.')}_${counter}.${ext}`;
+                            counter++;
+                        }
+                        usedNames.add(fileName);
+                        zip.file(fileName, item.result.blob);
+                    }
+
+                    const zipBlob = await zip.generateAsync({ type: 'blob' });
+                    const url = URL.createObjectURL(zipBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `FotoOptimize_${this.settings.targetKB}KB_${Date.now()}.zip`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+                    this.showToast(`${doneItems.length} fotoğraf ZIP olarak indirildi.`, 'success');
+                } catch (err) {
+                    this.showToast('ZIP dosyası oluşturulurken bir hata meydana geldi.', 'error');
+                } finally {
+                    zipBtn.disabled = false;
+                    zipBtn.innerHTML = origHTML;
+                }
+            },
+
+            removeItem(id) {
+                const item = this.items.get(id);
+                if (item) {
+                    if (item.origUrl) URL.revokeObjectURL(item.origUrl);
+                    if (item.compressedUrl) URL.revokeObjectURL(item.compressedUrl);
+                    this.items.delete(id);
+                }
+                const card = document.getElementById(`card_${id}`);
+                if (card) card.remove();
+
+                if (this.items.size === 0) {
+                    document.getElementById('batch-controls').classList.add('hidden');
+                }
+                this.updateTransparencyWarning();
+                this.updateGlobalStats();
+            },
+
+            clearAllItems() {
+                this.items.forEach(item => {
+                    if (item.origUrl) URL.revokeObjectURL(item.origUrl);
+                    if (item.compressedUrl) URL.revokeObjectURL(item.compressedUrl);
+                });
+                this.items.clear();
+                document.getElementById('image-list').innerHTML = '';
+                document.getElementById('batch-controls').classList.add('hidden');
+                this.updateTransparencyWarning();
+                this.updateGlobalStats();
+            },
+
+            openCompareModal(id) {
+                const item = this.items.get(id);
+                if (!item || !item.result) return;
+
+                this.activeCompareId = id;
+                this.compareZoom = 1;
+                this.updateZoomUI();
+
+                const res = item.result;
+                document.getElementById('modal-filename').textContent = item.name;
+                document.getElementById('modal-subtitle').textContent = res.metTarget
+                    ? `Hedef boyut (${this.settings.targetKB} KB) başarıyla sağlandı.`
+                    : `Hedef boyut (${this.settings.targetKB} KB) için kalite sınırında en iyi sonuç üretildi.`;
+
+                const imgComp = document.getElementById('compare-img-compressed');
+                const imgOrig = document.getElementById('compare-img-original');
+
+                imgComp.src = item.compressedUrl;
+                imgOrig.src = item.origUrl;
+
+                imgComp.onload = () => {
+                    imgOrig.style.width = `${imgComp.clientWidth}px`;
+                    imgOrig.style.height = `${imgComp.clientHeight}px`;
+                    this.setSliderPosition(50);
+                };
+
+                const ratio = Math.max(0, Math.round(((item.origSize - res.blob.size) / item.origSize) * 100));
+                document.getElementById('m-orig-size').textContent = this.formatBytes(item.origSize);
+                document.getElementById('m-new-size').textContent = this.formatBytes(res.blob.size);
+                document.getElementById('m-ratio').textContent = `-%${ratio}`;
+                document.getElementById('m-res').textContent = `${res.width} × ${res.height}`;
+                document.getElementById('m-format-q').textContent = `${this.getFormatLabel(res.mimeType)} (%${Math.round(res.quality * 100)})`;
+                document.getElementById('m-psnr').textContent = res.psnr === 99.9 ? 'Kayıpsız' : `${res.psnr} dB`;
+
+                document.getElementById('compare-modal').classList.remove('hidden');
+            },
+
+            bindCompareModalEvents() {
+                const modal = document.getElementById('compare-modal');
+                const stage = document.getElementById('compare-stage');
+                const imgComp = document.getElementById('compare-img-compressed');
+                const imgOrig = document.getElementById('compare-img-original');
+                const overlay = document.getElementById('compare-overlay');
+                const handle = document.getElementById('compare-handle');
+
+                document.getElementById('btn-close-modal').addEventListener('click', () => {
+                    modal.classList.add('hidden');
+                });
+
+                window.addEventListener('resize', () => {
+                    if (!modal.classList.contains('hidden') && imgComp.clientWidth > 0) {
+                        imgOrig.style.width = `${imgComp.clientWidth}px`;
+                        imgOrig.style.height = `${imgComp.clientHeight}px`;
+                    }
+                });
+
+                let isDragging = false;
+                const moveSlider = (clientX) => {
+                    if (this.compareMode !== 'slider') return;
+                    const rect = stage.getBoundingClientRect();
+                    let pos = ((clientX - rect.left) / rect.width) * 100;
+                    pos = Math.max(0, Math.min(100, pos));
+                    this.setSliderPosition(pos);
+                };
+
+                stage.addEventListener('mousedown', (e) => {
+                    if (this.compareMode === 'slider') {
+                        isDragging = true;
+                        moveSlider(e.clientX);
+                    } else {
+                        overlay.style.width = '100%';
+                    }
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (isDragging) moveSlider(e.clientX);
+                });
+
+                window.addEventListener('mouseup', () => {
+                    isDragging = false;
+                    if (this.compareMode === 'toggle') {
+                        overlay.style.width = '0%';
+                    }
+                });
+
+                stage.addEventListener('touchstart', (e) => {
+                    if (this.compareMode === 'slider' && e.touches.length === 1) {
+                        isDragging = true;
+                        moveSlider(e.touches[0].clientX);
+                    } else if (this.compareMode === 'toggle') {
+                        overlay.style.width = '100%';
+                    }
+                }, { passive: true });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (isDragging && e.touches.length === 1) {
+                        moveSlider(e.touches[0].clientX);
+                    }
+                }, { passive: true });
+
+                window.addEventListener('touchend', () => {
+                    isDragging = false;
+                    if (this.compareMode === 'toggle') {
+                        overlay.style.width = '0%';
+                    }
+                });
+
+                const btnSlider = document.getElementById('btn-mode-slider');
+                const btnToggle = document.getElementById('btn-mode-toggle');
+
+                btnSlider.addEventListener('click', () => {
+                    this.compareMode = 'slider';
+                    btnSlider.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                    btnToggle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                    handle.classList.remove('hidden');
+                    this.setSliderPosition(50);
+                });
+
+                btnToggle.addEventListener('click', () => {
+                    this.compareMode = 'toggle';
+                    btnToggle.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                    btnSlider.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                    handle.classList.add('hidden');
+                    overlay.style.width = '0%';
+                });
+
+                document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                    this.compareZoom = Math.min(3, +(this.compareZoom + 0.25).toFixed(2));
+                    this.updateZoomUI();
+                });
+
+                document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                    this.compareZoom = Math.max(0.5, +(this.compareZoom - 0.25).toFixed(2));
+                    this.updateZoomUI();
+                });
+            },
+
+            setSliderPosition(percent) {
+                document.getElementById('compare-overlay').style.width = `${percent}%`;
+                document.getElementById('compare-handle').style.left = `${percent}%`;
+            },
+
+            updateZoomUI() {
+                const stage = document.getElementById('compare-stage');
+                stage.style.transform = `scale(${this.compareZoom})`;
+                document.getElementById('zoom-level-text').textContent = `${Math.round(this.compareZoom * 100)}%`;
+            },
+
+            formatBytes(bytes) {
+                if (!bytes || bytes === 0) return '0 B';
+                if (bytes < 1024) return `${bytes} B`;
+                const kb = bytes / 1024;
+                if (kb < 1024) return `${kb.toFixed(1)} KB`;
+                const mb = kb / 1024;
+                return `${mb.toFixed(2)} MB`;
+            },
+
+            getFormatLabel(mime) {
+                if (mime === 'image/webp') return 'WebP';
+                if (mime === 'image/png') return 'PNG';
+                if (mime === 'image/jpeg' || mime === 'image/jpg') return 'JPEG';
+                return 'GÖRSEL';
+            },
+
+            escapeHTML(str) {
+                const div = document.createElement('div');
+                div.textContent = str;
+                return div.innerHTML;
+            },
+
+            showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                
+                const styles = {
+                    error: 'bg-rose-900 text-white border-rose-700',
+                    success: 'bg-emerald-900 text-white border-emerald-700',
+                    info: 'bg-slate-900 text-white border-slate-700'
+                };
+
+                toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${styles[type] || styles.info}`;
+                toast.innerHTML = `
+                    <span>${this.escapeHTML(message)}</span>
+                    <button type="button" class="text-white/70 hover:text-white font-bold">✕</button>
+                `;
+
+                toast.querySelector('button').addEventListener('click', () => toast.remove());
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 300);
+                }, 4500);
+            }
+        };
+
+        window.FotoApp = App;
+        document.addEventListener('DOMContentLoaded', () => App.init());
+    })();
+    </script>
+</body>
+</html>
